@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#123056"/><stop offset=".6" stop-color="#081a33"/><stop offset="1" stop-color="#040912"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#8fdcff" stop-opacity=".55"/><stop offset="1" stop-color="#8fdcff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <circle cx="128" cy="124" r="92" fill="url(#glow)"/>
+  <ellipse cx="128" cy="128" rx="98" ry="30" fill="none" stroke="#8fdcff" stroke-opacity=".5" stroke-width="3"
+           stroke-dasharray="110 24" transform="rotate(-14 128 128)"/>
+  <g fill="none" stroke="#bfeeff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- left hemisphere -->
+    <path d="M122 62c-14-10-36-6-42 10-16 0-26 16-20 30-12 8-12 28 2 36-4 16 10 30 26 26 6 14 24 18 34 8z"/>
+    <!-- right hemisphere -->
+    <path d="M134 62c14-10 36-6 42 10 16 0 26 16 20 30 12 8 12 28-2 36 4 16-10 30-26 26-6 14-24 18-34 8z"/>
+    <!-- folds -->
+    <path d="M80 96c12 0 20 8 20 18M70 134c14-4 26 2 30 14M104 82c-2 10 4 18 14 20M156 96c-12 0-20 8-20 18M186 134c-14-4-26 2-30 14M152 82c2 10-4 18-14 20" stroke-width="5" stroke-opacity=".85"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="100" cy="114" r="5"/><circle cx="156" cy="114" r="5"/><circle cx="118" cy="102" r="4"/>
+    <circle cx="138" cy="102" r="4"/><circle cx="100" cy="148" r="4"/><circle cx="156" cy="148" r="4"/>
+  </g>
+</svg>

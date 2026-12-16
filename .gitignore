@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+openrouter_key
+*.key
+# Downloaded models (large; see README for where to get them)
+models/*.task
+tts/
+# Local state
+screencast_token

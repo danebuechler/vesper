@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Vesper</title>
+<style>
+/* Vesper. Built for a 9:16 portrait monitor: camera on top, the orb in the middle, the
+   conversation below. Purple belongs to the orb and the main actions; everything else is quiet.
+   The orb (static/orb.js, Three.js) is drawn on one canvas behind the page. */
+@font-face{font-family:"Geist";src:url("/static/fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("/static/fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  --bg:#0b0a10; --surface:#15131c; --surface-2:#1e1b27; --line:rgba(255,255,255,.08);
+  --text:#f4f2fa; --text-2:#a39fb4;
+  --accent:#7c3aed; --accent-text:#b9a2ff; --on-accent:#ffffff;
+  --amber:#f4b44e; --red:#f87171;
+  --sans:"Geist",system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font:400 1rem/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-feature-settings:"ss01"}
+body{display:grid;padding:0 24px 16px;
+  grid-template-rows:68px minmax(0,26vh) auto minmax(0,1fr) minmax(0,27vh) auto auto;
+  grid-template-areas:"top" "cam" "hint" "orb" "talk" "compose" "toggles"}
+#orb{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+body > :not(#orb){position:relative;z-index:1}
+
+/* ---------------------------------------------------------------- top */
+#top{grid-area:top;display:flex;align-items:center;justify-content:space-between}
+#name{margin:0;font:600 1.25rem/1 var(--sans);letter-spacing:-.02em}
+#ro-model{font:400 .875rem/1 var(--sans);color:var(--text-2)}
+
+/* ---------------------------------------------------------------- camera */
+#view{grid-area:cam;position:relative;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--line)}
+#cam{width:100%;height:100%;object-fit:cover;display:block}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#poses{position:absolute;top:12px;left:12px;font:500 .8125rem/1 var(--sans);color:#fff;background:rgba(0,0,0,.6);
+  padding:6px 10px;border-radius:8px}
+#poses:empty{display:none}
+#camerr{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;
+  padding:40px;color:var(--text-2);background:var(--surface)}
+#hint{grid-area:hint;margin:10px 2px 0;font-size:.875rem;color:var(--text-2)}
+#cursorchip{color:var(--accent-text)}
+
+/* ---------------------------------------------------------------- orb */
+#orbband{grid-area:orb;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+  padding-bottom:8px;min-height:0}
+#statusline{font:500 1.75rem/1.2 var(--sans);letter-spacing:-.025em;text-align:center;max-width:92%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:1.2em}
+.alert #statusline{color:var(--amber)}
+#level{margin-top:12px;width:120px;height:2px;border-radius:1px;background:var(--surface-2);overflow:hidden}
+#level i{display:block;height:100%;background:var(--accent-text);transform-origin:center;transform:scaleX(0);
+  transition:transform 60ms linear}
+.no-webgl #orbband::before{content:"";width:220px;height:220px;border-radius:50%;margin:auto;
+  background:radial-gradient(circle at 35% 30%,#d8c8ff,#7c3aed 45%,#2a0f6b 80%)}
+
+/* ---------------------------------------------------------------- conversation */
+#talk{grid-area:talk;display:flex;flex-direction:column;gap:12px;min-height:0;border-top:1px solid var(--line)}
+#log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:16px 2px 4px;
+  scroll-behavior:smooth}
+#log > :first-child{margin-top:auto}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;max-width:60ch}
+.msg.user{align-self:flex-end;background:var(--surface-2);padding:9px 14px;border-radius:14px}
+.msg.bot{font-size:1.3125rem;line-height:1.45;letter-spacing:-.012em}
+.msg.tool{font:400 .8125rem/1.5 var(--mono);color:var(--text-2);max-width:100%}
+.msg.tool .r{display:block}
+.msg.err{color:var(--red)}
+.msg.sys{color:var(--text-2);font-size:.875rem;align-self:center;text-align:center}
+
+.panel{background:var(--surface);border-radius:16px;padding:16px 18px;box-shadow:0 0 0 1px var(--line)}
+#setup{display:none;color:var(--amber);font-size:.9375rem}
+#setup code{font-family:var(--mono);color:var(--text);background:var(--bg);padding:1px 6px;border-radius:6px}
+#approve{display:none;box-shadow:0 0 0 1px var(--amber)}
+#approvetitle{font:500 .875rem/1 var(--sans);color:var(--amber)}
+#approveq{margin:8px 0 0;font:500 1.25rem/1.35 var(--sans);letter-spacing:-.015em}
+#approve pre{margin:10px 0 14px;padding:10px 12px;background:var(--bg);border-radius:10px;
+  font:.8125rem/1.5 var(--mono);white-space:pre-wrap;word-break:break-all;color:var(--text-2);max-height:120px;overflow:auto}
+.row{display:flex;gap:8px}
+
+/* ---------------------------------------------------------------- controls */
+button{font:500 .9375rem/1 var(--sans);color:var(--text);background:var(--surface-2);border:0;border-radius:12px;
+  min-height:44px;padding:0 18px;cursor:pointer}
+button:hover{background:#282433}
+button:focus-visible,#q:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+button.warn{background:var(--amber);color:#1c1200}
+#compose{grid-area:compose;display:flex;align-items:center;gap:8px;padding:6px;margin-top:10px;
+  background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line)}
+.icon{width:44px;height:44px;padding:0;display:grid;place-items:center;flex:none;background:transparent}
+.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#send{background:var(--accent);color:var(--on-accent)}
+#send:hover{background:#6d28d9}
+#mic{color:var(--text-2)}
+#mic.on{background:var(--accent);color:var(--on-accent)}
+#q{flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:400 1.0625rem var(--sans);
+  padding:10px 4px;outline:none;border-radius:10px}
+#q::placeholder{color:var(--text-2)}
+#toggles{grid-area:toggles;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;padding-top:10px}
+.tog{display:inline-flex;align-items:center;gap:9px;font-size:.875rem;color:var(--text-2);background:transparent;padding:0 12px}
+.tog:hover{background:var(--surface)}
+.tog::before{content:"";width:28px;height:16px;border-radius:8px;flex:none;background:var(--surface-2);
+  background-image:radial-gradient(circle at 8px 8px,var(--text-2) 5px,transparent 5.5px)}
+.tog[aria-pressed="true"]{color:var(--text)}
+.tog[aria-pressed="true"]::before{background-color:var(--accent);
+  background-image:radial-gradient(circle at 20px 8px,#fff 5px,transparent 5.5px)}
+.tog.danger[aria-pressed="true"]::before{background-color:var(--amber)}
+.tog.plain::before{display:none}
+
+/* ---------------------------------------------------------------- a wide window */
+@media (min-aspect-ratio: 5/4){
+  body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;
+    grid-template-rows:68px minmax(0,1fr) auto minmax(0,1fr) auto auto;
+    grid-template-areas:"top top" "cam orb" "hint orb" "talk orb" "compose orb" "toggles toggles"}
+}
+@media (prefers-reduced-motion: reduce){ #log{scroll-behavior:auto} }
+</style>
+</head>
+<body>
+<canvas id="orb" aria-hidden="true"></canvas>
+
+<header id="top">
+  <h1 id="name">Vesper</h1>
+  <span id="ro-model">Claude</span>
+</header>
+
+<section id="view" aria-label="Camera">
+  <img id="cam" alt="Live camera view with hand tracking" src="/stream.mjpg">
+  <canvas id="overlay"></canvas>
+  <span id="poses"></span>
+  <div id="camerr"></div>
+</section>
+<p id="hint">Point and hold to ask about something. Pinch with both hands to frame an area. Make a fist to stop.
+  <span id="cursorchip" hidden>Hand cursor is on: point to move the mouse, pinch to click.</span></p>
+
+<section id="orbband" aria-label="Vesper">
+  <div id="statusline" role="status">Online</div>
+  <div id="level" title="Microphone level"><i></i></div>
+</section>
+
+<main id="talk">
+  <div class="panel" id="setup"></div>
+  <div id="log" aria-live="polite"></div>
+  <div class="panel" id="approve" role="alertdialog" aria-labelledby="approvetitle" aria-describedby="approveq">
+    <div id="approvetitle">Vesper needs your OK</div>
+    <p id="approveq">Allow this?</p>
+    <pre id="approvecmd"></pre>
+    <div class="row">
+      <button class="warn" id="allow">Allow</button>
+      <button id="deny">Don't allow</button>
+    </div>
+  </div>
+</main>
+
+<form id="compose" autocomplete="off">
+  <button type="button" class="icon" id="mic" aria-label="Talk" title="Talk (or hold Space)">
+    <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+  <input id="q" placeholder="Say “Vesper, …” or type" aria-label="Message">
+  <button class="icon" type="submit" id="send" aria-label="Send">
+    <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+  </button>
+</form>
+<div id="toggles">
+  <button type="button" class="tog" id="t-voice" aria-pressed="true">Voice replies</button>
+  <button type="button" class="tog" id="t-wake" aria-pressed="true">Always listening</button>
+  <button type="button" class="tog" id="t-cam" aria-pressed="true">Send camera</button>
+  <button type="button" class="tog danger" id="t-cursor" aria-pressed="false">Hand cursor</button>
+  <button type="button" class="tog plain" id="t-reset">Forget chat</button>
+</div>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = s => document.querySelector(s);
+const logEl = $("#log"), statusEl = $("#statusline");
+let state = {}, botEl = null;
+
+function post(path, body = {}) {
+  return fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-Vesper-Token": TOKEN},
+                      body: JSON.stringify(body)});
+}
+function add(cls, text) {
+  const d = document.createElement("div");
+  d.className = "msg " + cls; d.textContent = text;
+  logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+  return d;
+}
+function setMode(m) { document.body.classList.remove("thinking", "listening", "speaking"); if (m) document.body.classList.add(m); }
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function status(t) { statusEl.textContent = t; }
+const pressed = id => $(id).getAttribute("aria-pressed") === "true";
+function toggle(id, on) { const b = $(id); const v = on ?? !pressed(id); b.setAttribute("aria-pressed", v); return v; }
+
+// ------------------------------------------------------------------ asking
+function ask(text, extra = {}) {
+  text = (text || "").trim();
+  if (!text) return;
+  hush();
+  add("user", text);
+  botEl = null;
+  post("/ask", {text, camera: pressed("#t-cam") || !!extra.focus || !!extra.box, ...extra})
+    .then(r => { if (!r.ok) throw new Error("server said " + r.status); })
+    .catch(err => { add("err", "Couldn't send that: " + err.message); setMode(null); status("Online"); });
+}
+$("#compose").addEventListener("submit", e => { e.preventDefault(); const t = $("#q").value; $("#q").value = ""; ask(t); });
+
+// ------------------------------------------------------------------ voice out
+// Normally the server speaks (Piper). Chrome's own voice is only a fallback.
+let speaking = false;
+function hush() { post("/hush"); if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+function browserSpeak(t) {
+  if (state.tts || !pressed("#t-voice") || !("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(t.replace(/[*_`#>]+/g, ""));
+  u.onstart = () => setSpeaking(true); u.onend = () => setSpeaking(speechSynthesis.pending);
+  speechSynthesis.speak(u);
+}
+// Vesper's voice plays outside Chrome, so Chrome can't cancel it from the mic. Three guards:
+// a short deaf spell after it stops talking (the recogniser lags behind the audio), a fresh
+// recogniser so nothing it heard of itself carries over, and dropping anything that is mostly
+// words Vesper just said.
+let busy = false, quietUntil = 0, spoken = "";
+const ECHO_MS = 1100;
+function rememberSpoken(t) { spoken = (spoken + " " + t).slice(-1500); }
+function isEcho(text) {
+  const words = text.toLowerCase().match(/[a-z']{3,}/g) || [];
+  if (!words.length) return false;
+  const said = new Set(spoken.toLowerCase().match(/[a-z']{3,}/g) || []);
+  const hits = words.filter(w => said.has(w)).length;
+  return words.length >= 3 && hits / words.length >= 0.7;   // short answers ("yes", "thanks") always count
+}
+function afterSpeech(then) {
+  quietUntil = Date.now() + ECHO_MS;
+  stopRec();                                 // drop whatever it was hearing of itself
+  setTimeout(() => { startRec(); then(); }, ECHO_MS);
+}
+function setSpeaking(on) {
+  const was = speaking; speaking = on;
+  if (on) { setMode("speaking"); return; }
+  if (!was) return;
+  setMode(busy ? "thinking" : null);
+  if (busy) { quietUntil = Date.now() + ECHO_MS; return; }   // mid-task (e.g. between tool calls): don't ask yet
+  afterSpeech(() => { if (speaking || win || busy) return; approvalId ? listenForAnswer() : openWindow("followup", FOLLOWUP_MS); });
+}
+
+// ------------------------------------------------------------------ voice in (Chrome's Web Speech API)
+// One recogniser runs all the time. It waits for "Vesper"; a "window" is a stretch of time
+// in which whatever you say is the question (after the wake word, after a reply, after a
+// gesture, or while holding Space). An utterance ends after a short silence.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const WAKE = /\b(vesper|vespa|vesta|wesper|vespers)\b[\s,.!?]*/i;
+const SILENCE_MS = 2200;      // how long you can pause mid-sentence before it counts as done
+const FOLLOWUP_MS = 9000;     // how long it waits for you to start a follow-up
+let rec = null, recOn = false, restarts = [], fatal = null;
+let win = null;            // {kind, until, extra, text}
+let finals = "", interim = "", silenceTimer = null, winTimer = null, holding = false;
+
+function micWanted() { return !fatal && (pressed("#t-wake") || win); }
+function startRec() {
+  if (!SR || recOn || !micWanted()) return;
+  const now = Date.now(); restarts = restarts.filter(t => now - t < 10000); restarts.push(now);
+  if (restarts.length > 6) { setTimeout(startRec, 2000); restarts = []; return; }  // back off
+  rec = new SR(); rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.onresult = onResult;
+  rec.onerror = e => {
+    const msgs = {"not-allowed": "Chrome isn't allowed to use the microphone. Click the camera/mic icon in the address bar and allow it, then reload.",
+                  "service-not-allowed": "Chrome's speech service is blocked. Voice input needs Google Chrome (not Chromium).",
+                  "audio-capture": "No microphone found. Check Settings > Sound > Input.",
+                  "network": "Chrome's speech recognition needs the internet and couldn't reach Google."};
+    if (msgs[e.error]) {
+      if (e.error !== "network") fatal = e.error;
+      add("err", msgs[e.error]); status("Mic: " + e.error);
+    }
+  };
+  rec.onend = () => { recOn = false; if (micWanted()) setTimeout(startRec, 150); };
+  try { rec.start(); recOn = true; } catch { recOn = false; }
+}
+function stopRec() { recOn = false; if (rec) try { rec.abort(); } catch {} }
+
+function onResult(e) {
+  let fin = "", inter = "";
+  for (let i = e.resultIndex; i < e.results.length; i++) {
+    const r = e.results[i];
+    (r.isFinal ? (fin += r[0].transcript + " ") : (inter += r[0].transcript));
+  }
+  const heard = (fin + inter).trim();
+  if (!heard) return;
+  if (!speaking && (Date.now() < quietUntil || (!(win && win.kind === "confirm") && isEcho(heard)))) return;  // its own voice
+  if (speaking) {  // ignore Vesper's own voice, except "stop"
+    if (/\b(stop|quiet|shut up|enough)\b/i.test(heard) && !isEcho(heard)) { hush(); post("/cancel"); setSpeaking(false); }
+    return;
+  }
+  if (!win) {
+    const m = heard.match(WAKE);
+    if (!m) return;
+    openWindow("wake", 8000);
+    fin = fin.slice(Math.max(0, fin.search(WAKE))).replace(WAKE, "");
+    inter = fin ? inter : inter.slice(Math.max(0, inter.search(WAKE))).replace(WAKE, "");
+  }
+  finals += fin; interim = inter;
+  const text = (finals + interim).trim();
+  status(text ? "“" + text + "”" : "Yes?");
+  clearTimeout(silenceTimer);
+  if (text) clearTimeout(winTimer);   // you've started talking: only a pause ends it now
+  if (text && !holding) silenceTimer = setTimeout(endUtterance, SILENCE_MS);
+}
+
+function openWindow(kind, ms, extra) {
+  if ((kind === "followup" || kind === "confirm") && (!SR || fatal)) return;
+  if (kind === "followup" && !pressed("#t-wake")) return;
+  clearTimeout(winTimer); clearTimeout(silenceTimer);
+  win = {kind, extra: extra || (win && win.extra)};
+  finals = ""; interim = "";
+  setMode("listening"); $("#mic").classList.add("on");
+  status({wake: "Yes?", followup: "Listening for a follow-up…", gesture: "Say your question, or wait…",
+          key: "Listening…", button: "Listening…", confirm: "Yes or no?"}[kind] || "Listening…");
+  if (ms) winTimer = setTimeout(endUtterance, ms);
+  startRec();
+}
+function closeWindow() {
+  clearTimeout(winTimer); clearTimeout(silenceTimer);
+  win = null; finals = ""; interim = "";
+  $("#mic").classList.remove("on");
+  if (!speaking && !document.body.classList.contains("thinking")) { setMode(null); status("Online"); }
+  if (!micWanted()) stopRec();
+}
+const YES = /\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|allow(ed)?|approved?|please do|run it|send it|go for it|affirmative|correct)\b/i;
+const NO = /\b(no|nope|nah|don'?t|do not|cancel|deny|denied|stop|never ?mind|wait|hold on|negative|not now|not yet|skip)\b/i;
+let confirmTries = 0;
+function listenForAnswer() { if (approvalId && !win) openWindow("confirm", 10000); }
+function endUtterance() {
+  if (!win) return;
+  const text = (finals + interim).trim(), w = win;
+  closeWindow();
+  if (w.kind === "confirm") {
+    if (!approvalId) return;
+    if (NO.test(text)) { add("user", text); answerApproval(false); }      // "no" wins over "yes" ("yes, no wait")
+    else if (YES.test(text)) { add("user", text); answerApproval(true); }
+    else if (confirmTries++ < 2) { status(text ? "Didn't catch that. Yes or no?" : "Yes or no?"); openWindow("confirm", 10000); }
+    else status("Waiting for your OK: use the buttons");
+    return;
+  }
+  if (text) ask(text, w.extra || {});
+  else if (w.kind === "gesture" && w.extra) ask(w.extra.defaultText, w.extra);
+}
+
+// Push to talk: hold Space (page focused) or click MIC.
+function listenNow(kind) {
+  if (!SR) return add("sys", "Voice input needs Google Chrome. Type instead.");
+  fatal = null; hush(); setSpeaking(false); openWindow(kind, kind === "key" ? 0 : 9000);
+}
+$("#mic").addEventListener("click", () => win ? endUtterance() : listenNow("button"));
+const typing = () => document.activeElement === $("#q");
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && !typing() && !e.repeat) { e.preventDefault(); holding = true; listenNow("key"); }
+  if (e.key === "Escape") { post("/cancel"); hush(); closeWindow(); }
+});
+document.addEventListener("keyup", e => {
+  if (e.code === "Space" && holding) { holding = false; setTimeout(endUtterance, 700); }  // let the last words finish
+});
+
+// A gesture asks a default question, but gives you a few seconds to say your own.
+function gestureAsk(defaultText, extra) {
+  if (!SR) return ask(defaultText, extra);
+  hush(); setSpeaking(false);
+  openWindow("gesture", 4500, {...extra, defaultText});
+}
+
+// Mic level meter, so you can see whether it hears you.
+(async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+    const ac = new AudioContext(), an = ac.createAnalyser(); an.fftSize = 512;
+    ac.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize), bar = $("#level i");
+    const tick = () => {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0; for (const v of buf) sum += v * v;
+      const level = Math.min(1, Math.sqrt(sum / buf.length) * 9);
+      bar.style.transform = `scaleX(${level.toFixed(3)})`; window.vesperLevel = level;
+      requestAnimationFrame(tick);
+    };
+    tick();
+    if (ac.state === "suspended") document.addEventListener("click", () => ac.resume(), {once: true});
+  } catch (err) { $("#level").title = "Microphone unavailable: " + err.message; }
+})();
+
+// ------------------------------------------------------------------ toggles
+$("#t-voice").onclick = () => { const on = toggle("#t-voice"); post("/voice", {on}); if (!on) hush(); };
+$("#t-cam").onclick = () => toggle("#t-cam");
+$("#t-wake").onclick = () => {
+  const on = toggle("#t-wake");
+  if (on && !SR) { toggle("#t-wake", false); return add("sys", "Always listening needs Google Chrome."); }
+  localStorage.setItem("vesper.wake", on ? "1" : "0");
+  if (on) { fatal = null; startRec(); add("sys", "Listening for “Vesper”."); } else if (!win) stopRec();
+};
+$("#t-cursor").onclick = () => post("/cursor", {on: !pressed("#t-cursor")});
+$("#t-reset").onclick = () => { post("/reset"); logEl.innerHTML = ""; add("sys", "Conversation cleared."); };
+$("#allow").onclick = () => answerApproval(true);
+$("#deny").onclick = () => answerApproval(false);
+let approvalId = null;
+function hideApproval() { $("#approve").style.display = "none"; document.body.classList.remove("alert"); }
+function answerApproval(ok) { if (approvalId) post("/approve", {id: approvalId, ok}); hideApproval(); approvalId = null; }
+
+// ------------------------------------------------------------------ server events
+const es = new EventSource("/events");
+es.addEventListener("state", e => applyState(JSON.parse(e.data)));
+es.addEventListener("thinking", () => { busy = true; setMode("thinking"); status("Thinking…"); });
+es.addEventListener("status", e => status(JSON.parse(e.data).text));
+es.addEventListener("speaking", e => setSpeaking(JSON.parse(e.data).on));
+let fallbackBuf = "";
+es.addEventListener("token", e => {
+  const t = JSON.parse(e.data).text;
+  if (!botEl) botEl = add("bot", "");
+  botEl.textContent += t; logEl.scrollTop = logEl.scrollHeight; rememberSpoken(t);
+  if (!state.tts) fallbackBuf += t;
+});
+es.addEventListener("tool", e => {
+  const d = JSON.parse(e.data);
+  const args = Object.entries(d.args || {}).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(" ");
+  add("tool", `▸ ${d.name} ${args}`);
+  botEl = null; status("Working: " + d.name.replace("_", " "));
+});
+es.addEventListener("tool_result", e => {
+  const d = JSON.parse(e.data);
+  const el = add("tool", ""); const s = document.createElement("span"); s.className = "r";
+  s.textContent = "  " + d.result.split("\n").slice(0, 6).join("\n  "); el.appendChild(s);
+});
+es.addEventListener("done", e => {
+  const d = JSON.parse(e.data);
+  if (d.cancelled) add("sys", "Stopped.");
+  else if (fallbackBuf.trim()) browserSpeak(fallbackBuf);
+  fallbackBuf = ""; botEl = null;
+  busy = false;
+  if (!speaking) { setMode(null); status("Online"); if (!d.cancelled && !d.error) afterSpeech(() => { if (!speaking && !win && !busy) openWindow("followup", FOLLOWUP_MS); }); }
+  else status("Online");
+});
+es.addEventListener("error", e => {
+  if (!e.data) return;  // connection blip; EventSource reconnects by itself
+  add("err", JSON.parse(e.data).text); setMode(null); status("Online");
+});
+es.addEventListener("approve", e => {
+  const d = JSON.parse(e.data); approvalId = d.id; confirmTries = 0;
+  $("#approvecmd").textContent = d.command; $("#approveq").textContent = (d.question || "Allow this?").replace(/\s*Say yes or no\.?$/, "");
+  $("#approve").style.display = "block"; document.body.classList.add("alert"); $("#allow").focus();
+  if (d.question) { add("bot", d.question); rememberSpoken(d.question); }
+  status("Waiting for your OK: say yes or no");
+  if (win && win.kind !== "confirm") closeWindow();
+  // Listen once the question has been spoken (or right away if voice replies are off).
+  setTimeout(() => { if (!speaking) listenForAnswer(); }, state.tts && pressed("#t-voice") ? 2500 : 200);
+});
+es.addEventListener("approved", e => {
+  const d = JSON.parse(e.data);
+  if (d.id === approvalId) { hideApproval(); approvalId = null; if (win && win.kind === "confirm") closeWindow(); }
+  add("sys", d.ok ? "Approved." : "Declined.");
+});
+es.addEventListener("gesture", e => {
+  const g = JSON.parse(e.data);
+  if (g.type === "point") gestureAsk("What am I pointing at?", {focus: {x: g.x, y: g.y}});
+  else if (g.type === "frame") gestureAsk("What's in the area I'm framing?", {box: g.box});
+  else if (g.type === "listen") listenNow("button");
+  else if (g.type === "stop") { hush(); setSpeaking(false); closeWindow(); setMode(null); status("Stopped"); }
+});
+es.addEventListener("hands", e => {
+  hands = window.vesperHands = JSON.parse(e.data); draw();
+});
+// Loudness of each sentence Vesper speaks, so the orb moves with the voice.
+let voiceEnv = [], voiceFps = 30, voiceStart = 0;
+es.addEventListener("voicelevel", e => { const d = JSON.parse(e.data); voiceEnv = d.env; voiceFps = d.fps; voiceStart = performance.now() + 90; });
+window.vesperVoice = () => { const i = Math.floor((performance.now() - voiceStart) / 1000 * voiceFps); return i >= 0 && i < voiceEnv.length ? voiceEnv[i] : 0; };
+
+function applyState(s) {
+  state = s;
+  if (s.model) $("#ro-model").textContent = s.backend === "openrouter" ? s.model.split("/").pop().replace(/:free$/, "")
+    : "Claude " + s.model[0].toUpperCase() + s.model.slice(1);
+  toggle("#t-cursor", !!s.cursor);
+  if (typeof s.voice === "boolean") toggle("#t-voice", s.voice);
+  $("#cursorchip").hidden = !s.cursor;
+  const setup = $("#setup"), notes = [];
+  if (!s.has_key) notes.push(`No OpenRouter key yet. Save it to <code>${s.key_file}</code> (then <code>chmod 600</code> it) or set <code>OPENROUTER_API_KEY</code>. No restart needed.`);
+  if (s.control_error) notes.push("Computer control is off: " + s.control_error);
+  setup.innerHTML = notes.join("<br><br>"); setup.style.display = notes.length ? "block" : "none";
+  if (s.camera_error) { $("#camerr").textContent = s.camera_error; $("#camerr").style.display = "flex"; }
+}
+setInterval(() => fetch("/state").then(r => r.json()).then(applyState).catch(() => {}), 5000);
+
+// ------------------------------------------------------------------ overlay
+const cv = $("#overlay"), ctx = cv.getContext("2d"), img = $("#cam");
+let hands = {hands: []};
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  // map image coords to the letterboxed <img>
+  const iw = img.naturalWidth || 640, ih = img.naturalHeight || 480, s = Math.max(W / iw, H / ih), star = "#ffffff";
+  const ox = (W - iw * s) / 2, oy = (H - ih * s) / 2, P = ([x, y]) => [ox + x * iw * s, oy + y * ih * s];
+  const posesEl = []; const prog = hands.progress || {};
+  for (const h of hands.hands || []) {
+    const pts = h.lm.map(P);
+    posesEl.push(h.pose.toUpperCase());
+    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 2;
+    ctx.beginPath(); for (const [a, b] of BONES) { ctx.moveTo(...pts[a]); ctx.lineTo(...pts[b]); } ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    for (const [i, p] of pts.entries()) { ctx.beginPath(); ctx.arc(p[0], p[1], [4, 8, 12, 16, 20].includes(i) ? 3 : 1.8, 0, 7); ctx.fill(); }
+    const [tx, ty] = pts[8];
+    if (h.pose === "point") ring(tx, ty, prog.point, "#a78bfa");
+    if (h.pose === "palm") ring(pts[9][0], pts[9][1], prog.palm, "#a78bfa", 34);
+    if (h.pose === "fist") ring(pts[9][0], pts[9][1], prog.fist, "#f87171", 30);
+  }
+  if (hands.box) {
+    const [a, b] = [P([hands.box[0], hands.box[1]]), P([hands.box[2], hands.box[3]])];
+    ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(167,139,250,.10)"; ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+  }
+  $("#poses").textContent = posesEl.map(p => p[0] + p.slice(1).toLowerCase()).join(", ");
+}
+function ring(x, y, p, color, r = 22) {
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.globalAlpha = .5;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+  if (p > 0) { ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke(); }
+}
+addEventListener("resize", draw);
+
+if (SR && localStorage.getItem("vesper.wake") !== "0") { toggle("#t-wake", true); startRec(); }
+else toggle("#t-wake", false);
+add("sys", SR ? "Say “Vesper, …” any time, hold Space to talk, or type." : "Type to talk. (Voice input needs Google Chrome.)");
+</script>
+<script type="module" src="/static/orb.js"></script>
+</body>
+</html>

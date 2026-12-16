@@ -1,0 +1,5 @@
+mediapipe>=0.10.30   # hand tracking (Tasks HandLandmarker)
+opencv-contrib-python
+numpy
+evdev>=1.6           # virtual keyboard + mouse through /dev/uinput
+kokoro-onnx>=0.6     # natural offline voice (needs tts/kokoro-v1.0.int8.onnx + voices-v1.0.bin)
