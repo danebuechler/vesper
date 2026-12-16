@@ -34,7 +34,7 @@ body > :not(#orb){position:relative;z-index:1}
 
 /* ---------------------------------------------------------------- camera */
 #view{grid-area:cam;position:relative;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--line)}
-#cam{width:100%;height:100%;object-fit:cover;display:block}
+#cam{width:100%;height:100%;object-fit:contain;object-position:center;display:block}
 #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #poses{position:absolute;top:12px;left:12px;font:500 .8125rem/1 var(--sans);color:#fff;background:rgba(0,0,0,.6);
   padding:6px 10px;border-radius:8px}
@@ -492,8 +492,8 @@ function draw() {
   const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
   if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-  // map image coords to the letterboxed <img>
-  const iw = img.naturalWidth || 640, ih = img.naturalHeight || 480, s = Math.max(W / iw, H / ih), star = "#ffffff";
+  // map image coords to the letterboxed <img> (object-fit: contain, so the whole frame is always shown)
+  const iw = img.naturalWidth || 640, ih = img.naturalHeight || 480, s = Math.min(W / iw, H / ih), star = "#ffffff";
   const ox = (W - iw * s) / 2, oy = (H - ih * s) / 2, P = ([x, y]) => [ox + x * iw * s, oy + y * ih * s];
   const posesEl = []; const prog = hands.progress || {};
   for (const h of hands.hands || []) {
