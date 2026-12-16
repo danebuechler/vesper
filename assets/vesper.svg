@@ -20,6 +20,29 @@
       <stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
     <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="56"/></clipPath>
+    <clipPath id="orbclip"><path d="M128 50c30-1 58 16 70 42 11 24 8 54-8 76-15 21-40 36-66 35-27-1-51-16-64-38-13-22-14-51-1-74 13-24 38-40 69-41z"/></clipPath>
+    <!-- large soft folds: low-frequency noise turned into light/dark bands, like the moving surface in the app -->
+    <filter id="folds" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018 0.026" numOctaves="3" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.72  0 0 0 0 1  2.6 0 0 0 -1.15" result="hi"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.01  0 0 0 0 0.22  -2.4 0 0 0 1.05" result="lo"/>
+      <feMerge><feMergeNode in="lo"/><feMergeNode in="hi"/></feMerge>
+    </filter>
+    <!-- swirl lines: turbulence pushed through a displacement so they curve around the ball -->
+    <filter id="swirl" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="turbulence" baseFrequency="0.035" numOctaves="2" seed="3" result="t"/>
+      <feColorMatrix in="t" type="matrix" values="0 0 0 0 0.93  0 0 0 0 0.85  0 0 0 0 1  0 0 0 -7 1.3"/>
+    </filter>
+    <!-- fine grain -->
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 -.18"/>
+    </filter>
+    <!-- shading laid back over the texture so it still reads as a lit sphere -->
+    <radialGradient id="shade" cx="36%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#0d0221" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#0d0221" stop-opacity=".92"/>
+    </radialGradient>
   </defs>
   <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
   <g clip-path="url(#tile)">
@@ -28,6 +51,12 @@
   <!-- slightly irregular blob outline so it reads as the living orb, not a plain ball -->
   <path id="orb" fill="url(#body)"
         d="M128 50c30-1 58 16 70 42 11 24 8 54-8 76-15 21-40 36-66 35-27-1-51-16-64-38-13-22-14-51-1-74 13-24 38-40 69-41z"/>
+  <g clip-path="url(#orbclip)">
+    <rect x="50" y="45" width="160" height="165" filter="url(#folds)" opacity=".55" style="mix-blend-mode:soft-light"/>
+    <rect x="50" y="45" width="160" height="165" filter="url(#swirl)" opacity=".22" style="mix-blend-mode:screen"/>
+    <rect x="50" y="45" width="160" height="165" filter="url(#grain)" opacity=".35" style="mix-blend-mode:overlay"/>
+    <rect x="50" y="45" width="160" height="165" fill="url(#shade)"/>
+  </g>
   <path fill="url(#rim)"
         d="M128 50c30-1 58 16 70 42 11 24 8 54-8 76-15 21-40 36-66 35-27-1-51-16-64-38-13-22-14-51-1-74 13-24 38-40 69-41z"/>
   <ellipse cx="100" cy="88" rx="26" ry="17" fill="url(#spec)" transform="rotate(-28 100 88)"/>
