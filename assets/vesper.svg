@@ -1,26 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
-      <stop offset="0" stop-color="#123056"/><stop offset=".6" stop-color="#081a33"/><stop offset="1" stop-color="#040912"/>
+    <radialGradient id="bg" cx="50%" cy="48%" r="72%">
+      <stop offset="0" stop-color="#1d0d3d"/><stop offset=".55" stop-color="#0f0820"/><stop offset="1" stop-color="#07040f"/>
     </radialGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#8fdcff" stop-opacity=".55"/><stop offset="1" stop-color="#8fdcff" stop-opacity="0"/>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset=".45" stop-color="#8b5cf6" stop-opacity=".45"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
     </radialGradient>
+    <!-- body: lit from the upper left, deep violet in the lower right, like the orb in the app -->
+    <radialGradient id="body" cx="36%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#d9b8ff"/>
+      <stop offset=".28" stop-color="#a855f7"/>
+      <stop offset=".62" stop-color="#5b21b6"/>
+      <stop offset="1" stop-color="#1a0638"/>
+    </radialGradient>
+    <radialGradient id="rim" cx="50%" cy="50%" r="50%">
+      <stop offset=".82" stop-color="#c4b5fd" stop-opacity="0"/><stop offset="1" stop-color="#c4b5fd" stop-opacity=".35"/>
+    </radialGradient>
+    <radialGradient id="spec" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="56"/></clipPath>
   </defs>
   <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
-  <circle cx="128" cy="124" r="92" fill="url(#glow)"/>
-  <ellipse cx="128" cy="128" rx="98" ry="30" fill="none" stroke="#8fdcff" stroke-opacity=".5" stroke-width="3"
-           stroke-dasharray="110 24" transform="rotate(-14 128 128)"/>
-  <g fill="none" stroke="#bfeeff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-    <!-- left hemisphere -->
-    <path d="M122 62c-14-10-36-6-42 10-16 0-26 16-20 30-12 8-12 28 2 36-4 16 10 30 26 26 6 14 24 18 34 8z"/>
-    <!-- right hemisphere -->
-    <path d="M134 62c14-10 36-6 42 10 16 0 26 16 20 30 12 8 12 28-2 36 4 16-10 30-26 26-6 14-24 18-34 8z"/>
-    <!-- folds -->
-    <path d="M80 96c12 0 20 8 20 18M70 134c14-4 26 2 30 14M104 82c-2 10 4 18 14 20M156 96c-12 0-20 8-20 18M186 134c-14-4-26 2-30 14M152 82c2 10-4 18-14 20" stroke-width="5" stroke-opacity=".85"/>
+  <g clip-path="url(#tile)">
+    <circle cx="128" cy="130" r="118" fill="url(#halo)"/>
   </g>
-  <g fill="#ffffff">
-    <circle cx="100" cy="114" r="5"/><circle cx="156" cy="114" r="5"/><circle cx="118" cy="102" r="4"/>
-    <circle cx="138" cy="102" r="4"/><circle cx="100" cy="148" r="4"/><circle cx="156" cy="148" r="4"/>
-  </g>
+  <!-- slightly irregular blob outline so it reads as the living orb, not a plain ball -->
+  <path id="orb" fill="url(#body)"
+        d="M128 50c30-1 58 16 70 42 11 24 8 54-8 76-15 21-40 36-66 35-27-1-51-16-64-38-13-22-14-51-1-74 13-24 38-40 69-41z"/>
+  <path fill="url(#rim)"
+        d="M128 50c30-1 58 16 70 42 11 24 8 54-8 76-15 21-40 36-66 35-27-1-51-16-64-38-13-22-14-51-1-74 13-24 38-40 69-41z"/>
+  <ellipse cx="100" cy="88" rx="26" ry="17" fill="url(#spec)" transform="rotate(-28 100 88)"/>
 </svg>
